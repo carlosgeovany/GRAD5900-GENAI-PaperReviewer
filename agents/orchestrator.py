@@ -1,7 +1,7 @@
 ﻿from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from agents.editor_agent import EditorAgent
 from agents.judge_agent import JudgeAgent
@@ -17,6 +17,7 @@ from utils.journal_scraper import (
     scrape_journal_requirements,
 )
 from utils.llm_factory import create_foundry_model, create_openai_model
+from utils.paper_brief import build_paper_brief
 from utils.ragas_evaluator import evaluate_research_quality_with_ragas
 
 
@@ -100,64 +101,83 @@ class OrchestratorAgent:
         paper_text: str,
         journal_url: str = "",
         manual_requirements: str = "",
+        page_count: int = 1,
+        progress_callback: Optional[Callable[[Dict[str, str]], None]] = None,
     ) -> Dict[str, object]:
         requirements_obj = None
         requirement_matches: List[Dict[str, object]] = []
         thinking_steps: List[Dict[str, str]] = []
+        paper_brief = build_paper_brief(paper_text, page_count=page_count)
+
+        def notify(step: str, status: str, note: str) -> None:
+            payload = {"step": step, "status": status, "note": note}
+            if progress_callback is not None:
+                progress_callback(payload)
 
         try:
+            notify("requirements", "in_progress", "Loading journal requirements.")
             requirements_obj = self._resolve_requirements(journal_url, manual_requirements)
         except Exception as exc:
             requirements_obj = parse_manual_requirements(
                 f"Could not load journal requirements automatically: {exc}"
             )
+            notify("requirements", "fallback", f"Requirement loading fallback: {exc}")
 
         plan = self.build_plan(has_requirements=requirements_obj is not None)
-
         outputs: Dict[str, AgentOutput] = {}
 
+        notify("editor", "in_progress", "Running Editor agent.")
         editor_output = self.editor.run(paper_text)
         outputs["editor"] = editor_output
         thinking_steps.append({"step": "editor", "status": "completed", "note": editor_output.summary})
+        notify("editor", "completed", editor_output.summary)
 
+        notify("stylistic", "in_progress", "Running Stylistic agent.")
         stylistic_output = self.stylistic.run(paper_text)
         outputs["stylistic"] = stylistic_output
         thinking_steps.append({"step": "stylistic", "status": "completed", "note": stylistic_output.summary})
+        notify("stylistic", "completed", stylistic_output.summary)
 
         research_context = {}
         if requirements_obj is not None:
             research_context["journal_requirements"] = requirements_obj.text[:6000]
 
+        notify("research", "in_progress", "Running Research agent.")
         research_output = self.research.run(paper_text, context=research_context)
         outputs["research"] = research_output
         thinking_steps.append({"step": "research", "status": "completed", "note": research_output.summary})
+        notify("research", "completed", research_output.summary)
 
         if requirements_obj is not None:
             requirement_matches = heuristic_requirement_match(requirements_obj, paper_text)
-            thinking_steps.append(
-                {
-                    "step": "requirements",
-                    "status": "completed",
-                    "note": f"Matched {len(requirement_matches)} requirements against manuscript content.",
-                }
-            )
+            note = f"Matched {len(requirement_matches)} requirements against manuscript content."
+            thinking_steps.append({"step": "requirements", "status": "completed", "note": note})
+            notify("requirements", "completed", note)
         else:
-            thinking_steps.append(
-                {"step": "requirements", "status": "skipped", "note": "No requirements URL or manual text provided."}
-            )
+            note = "No requirements URL or manual text provided."
+            thinking_steps.append({"step": "requirements", "status": "skipped", "note": note})
+            notify("requirements", "skipped", note)
 
+        notify("ragas", "in_progress", "Running RAGAS quality evaluation.")
         ragas_result = evaluate_research_quality_with_ragas(
             paper_text=paper_text,
             research_feedback=research_output.details,
             config=self.config,
         )
-        thinking_steps.append(
-            {
-                "step": "ragas",
-                "status": "completed" if ragas_result.get("enabled", False) else "fallback",
-                "note": str(ragas_result.get("reason", "")),
-            }
-        )
+        ragas_status = "completed" if ragas_result.get("enabled", False) else "fallback"
+        if ragas_result.get("enabled", False):
+            scores = ragas_result.get("scores", {})
+            metadata = ragas_result.get("metadata", {})
+            ragas_note = (
+                f"{ragas_result.get('reason', '')} "
+                f"(faithfulness={scores.get('faithfulness', 0):.3f}, "
+                f"answer_relevancy={scores.get('answer_relevancy', 0):.3f}, "
+                f"model={metadata.get('ragas_model', 'n/a')})"
+            )
+        else:
+            ragas_note = str(ragas_result.get("reason", ""))
+        thinking_steps.append({"step": "ragas", "status": ragas_status, "note": ragas_note})
+        notify("ragas", ragas_status, ragas_note)
 
         judge_context = {
             "editor_review": editor_output.details,
@@ -166,10 +186,13 @@ class OrchestratorAgent:
             "ragas": str(ragas_result),
             "requirement_matches": str(requirement_matches[:15]),
         }
+        notify("judge_validation", "in_progress", "Running Judge validation step.")
         judge_output = self.judge.run(paper_text, context=judge_context)
         thinking_steps.append({"step": "judge_validation", "status": "completed", "note": judge_output.summary})
+        notify("judge_validation", "completed", judge_output.summary)
 
         return {
+            "paper_brief": paper_brief,
             "plan": [step.__dict__ for step in plan],
             "requirements": {
                 "source": requirements_obj.source if requirements_obj else None,

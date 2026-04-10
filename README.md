@@ -1,8 +1,8 @@
 ﻿# GRAD5900 GenAI Paper Reviewer
 
-A multi-agent manuscript review assistant for pre-submission journal workflows.
+The GRAD5900 GenAI Paper Reviewer is a production-oriented, multi-agent pre-submission assistant for academic manuscripts. It helps researchers move from draft to journal-ready revision by orchestrating specialized AI reviewers for editorial quality, writing style, and research-claim rigor, then consolidating those signals through an internal validation step.
 
-It combines specialized reviewers for grammar, style, research validation, and integrated judgment, with optional journal requirement checks, RAGAS evaluation, and OpenAI cost tracking.
+Beyond review quality, the platform is designed for practical submission workflows: it supports journal requirement alignment, optional RAGAS-based evaluation, transparent process tracing through a live thinking model, and OpenAI token/cost visibility for operational control.
 
 ## Product Docs
 
@@ -324,3 +324,4 @@ pip install pytest
 2. Add/update tests when changing logic.
 3. Run compile/test checks.
 4. Open a PR with a short summary and validation notes.
+
