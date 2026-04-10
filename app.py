@@ -36,7 +36,9 @@ with st.sidebar:
     st.code(
         f"API KEY set: {'Yes' if bool(config.openai_api_key) else 'No'}\n"
         f"BASE_URL set: {'Yes' if bool(config.openai_base_url) else 'No'}\n"
-        f"STYLISTIC MODEL: {config.openai_model_stylistic}"
+        f"STYLISTIC MODEL: {config.openai_model_stylistic}\n"
+        f"RAGAS MODEL: {config.openai_model_ragas}\n"
+        f"EMBEDDING MODEL: {config.openai_embedding_model}"
     )
 
 uploaded_file = st.file_uploader("Upload paper", type=["pdf", "docx", "txt"])
@@ -74,8 +76,8 @@ if "review_result" in st.session_state and "parsed_doc" in st.session_state:
     result = st.session_state["review_result"]
     parsed = st.session_state["parsed_doc"]
 
-    tab1, tab2, tab3, tab4, tab5 = st.tabs(
-        ["Paper", "Agent Reviews", "Requirements", "RAGAS", "Costs & Plan"]
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+        ["Paper", "Agent Reviews", "Thinking Model", "Requirements", "RAGAS", "Costs & Plan"]
     )
 
     with tab1:
@@ -89,16 +91,34 @@ if "review_result" in st.session_state and "parsed_doc" in st.session_state:
     with tab2:
         st.subheader("Agent Outputs")
         outputs = result.get("outputs", {})
-        for key in ["editor", "stylistic", "research", "judge"]:
+        for key in ["editor", "stylistic", "research"]:
             if key not in outputs:
                 continue
             agent = outputs[key]
-            with st.expander(f"{agent['agent_name']} - Summary", expanded=(key == "judge")):
+            with st.expander(f"{agent['agent_name']} - Summary", expanded=(key == "research")):
                 st.write(agent["summary"])
                 st.markdown("---")
-                st.text(agent["details"])
+                st.markdown(agent["details"])
 
     with tab3:
+        st.subheader("Thinking Model")
+        thinking = result.get("thinking_model", {})
+        st.write(thinking.get("summary", "No thinking trace available."))
+
+        steps = thinking.get("steps", [])
+        if steps:
+            st.dataframe(steps, use_container_width=True)
+        else:
+            st.info("No step trace available.")
+
+        judge = thinking.get("judge_validation", {})
+        if judge:
+            with st.expander("Judge Validation Summary", expanded=True):
+                st.write(judge.get("summary", ""))
+                st.markdown("---")
+                st.markdown(judge.get("details", ""))
+
+    with tab4:
         st.subheader("Journal Requirement Matching")
         req = result.get("requirements", {})
         if req.get("source"):
@@ -113,14 +133,17 @@ if "review_result" in st.session_state and "parsed_doc" in st.session_state:
         else:
             st.info("No journal requirements were provided.")
 
-    with tab4:
+    with tab5:
         st.subheader("RAGAS / Research Quality")
         ragas = result.get("ragas", {})
         st.write(f"RAGAS enabled: **{ragas.get('enabled', False)}**")
         st.caption(ragas.get("reason", ""))
+        metadata = ragas.get("metadata", {})
+        if metadata:
+            st.json(metadata)
         st.json(ragas.get("scores", {}))
 
-    with tab5:
+    with tab6:
         st.subheader("Cost Tracking")
         costs = result.get("costs", {})
         col1, col2, col3 = st.columns(3)

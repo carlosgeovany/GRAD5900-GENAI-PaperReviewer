@@ -103,6 +103,7 @@ class OrchestratorAgent:
     ) -> Dict[str, object]:
         requirements_obj = None
         requirement_matches: List[Dict[str, object]] = []
+        thinking_steps: List[Dict[str, str]] = []
 
         try:
             requirements_obj = self._resolve_requirements(journal_url, manual_requirements)
@@ -117,9 +118,11 @@ class OrchestratorAgent:
 
         editor_output = self.editor.run(paper_text)
         outputs["editor"] = editor_output
+        thinking_steps.append({"step": "editor", "status": "completed", "note": editor_output.summary})
 
         stylistic_output = self.stylistic.run(paper_text)
         outputs["stylistic"] = stylistic_output
+        thinking_steps.append({"step": "stylistic", "status": "completed", "note": stylistic_output.summary})
 
         research_context = {}
         if requirements_obj is not None:
@@ -127,14 +130,33 @@ class OrchestratorAgent:
 
         research_output = self.research.run(paper_text, context=research_context)
         outputs["research"] = research_output
+        thinking_steps.append({"step": "research", "status": "completed", "note": research_output.summary})
 
         if requirements_obj is not None:
             requirement_matches = heuristic_requirement_match(requirements_obj, paper_text)
+            thinking_steps.append(
+                {
+                    "step": "requirements",
+                    "status": "completed",
+                    "note": f"Matched {len(requirement_matches)} requirements against manuscript content.",
+                }
+            )
+        else:
+            thinking_steps.append(
+                {"step": "requirements", "status": "skipped", "note": "No requirements URL or manual text provided."}
+            )
 
         ragas_result = evaluate_research_quality_with_ragas(
             paper_text=paper_text,
             research_feedback=research_output.details,
             config=self.config,
+        )
+        thinking_steps.append(
+            {
+                "step": "ragas",
+                "status": "completed" if ragas_result.get("enabled", False) else "fallback",
+                "note": str(ragas_result.get("reason", "")),
+            }
         )
 
         judge_context = {
@@ -145,7 +167,7 @@ class OrchestratorAgent:
             "requirement_matches": str(requirement_matches[:15]),
         }
         judge_output = self.judge.run(paper_text, context=judge_context)
-        outputs["judge"] = judge_output
+        thinking_steps.append({"step": "judge_validation", "status": "completed", "note": judge_output.summary})
 
         return {
             "plan": [step.__dict__ for step in plan],
@@ -163,6 +185,18 @@ class OrchestratorAgent:
                     "metadata": value.metadata,
                 }
                 for key, value in outputs.items()
+            },
+            "thinking_model": {
+                "summary": (
+                    "Judge validates and reconciles specialist-agent outputs, then produces "
+                    "a consolidated reasoning trace for process transparency."
+                ),
+                "steps": thinking_steps,
+                "judge_validation": {
+                    "summary": judge_output.summary,
+                    "details": judge_output.details,
+                    "metadata": judge_output.metadata,
+                },
             },
             "costs": self.tracker.summary() if self.tracker is not None else {},
         }

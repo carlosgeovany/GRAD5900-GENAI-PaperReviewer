@@ -14,6 +14,8 @@ class AppConfig:
     openai_base_url: str = os.getenv("OPENAI_BASE_URL", "")
     openai_model_stylistic: str = os.getenv("OPENAI_MODEL_STYLISTIC", "gpt-4o-mini")
     openai_model_fallback: str = os.getenv("OPENAI_MODEL_FALLBACK", "gpt-4o-mini")
+    openai_model_ragas: str = os.getenv("OPENAI_MODEL_RAGAS", "gpt-4o-mini")
+    openai_embedding_model: str = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
 
     foundry_base_url: str = os.getenv("FOUNDRY_BASE_URL", "")
     foundry_model_editor: str = os.getenv(

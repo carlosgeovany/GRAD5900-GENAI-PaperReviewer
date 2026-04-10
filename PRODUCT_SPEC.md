@@ -154,6 +154,8 @@ Required/optional environment variables:
 - `OPENAI_BASE_URL` (optional custom OpenAI-compatible endpoint)
 - `OPENAI_MODEL_STYLISTIC` (default: `gpt-4o-mini`)
 - `OPENAI_MODEL_FALLBACK` (default: `gpt-4o-mini`)
+- `OPENAI_MODEL_RAGAS` (default: `gpt-4o-mini`)
+- `OPENAI_EMBEDDING_MODEL` (default: `text-embedding-3-small`)
 - `FOUNDRY_BASE_URL`
 - `FOUNDRY_MODEL_EDITOR`
 - `FOUNDRY_MODEL_RESEARCH`

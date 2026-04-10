@@ -184,6 +184,8 @@ OPENAI_API_KEY=
 OPENAI_BASE_URL=
 OPENAI_MODEL_STYLISTIC=gpt-4o-mini
 OPENAI_MODEL_FALLBACK=gpt-4o-mini
+OPENAI_MODEL_RAGAS=gpt-4o-mini
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 
 FOUNDRY_BASE_URL=
 FOUNDRY_MODEL_EDITOR=phi-4-mini-instruct-openvino-gpu:2
@@ -198,6 +200,7 @@ Where to put keys locally:
 1. Put your OpenAI key in `.env` at project root: `OPENAI_API_KEY=...`
 2. If your OpenAI key is tied to a custom endpoint, set `OPENAI_BASE_URL=...`.
 3. For Foundry Local, set `FOUNDRY_BASE_URL` and model IDs.
+4. For RAGAS, set `OPENAI_MODEL_RAGAS` and `OPENAI_EMBEDDING_MODEL` to models supported by your endpoint.
 
 To view your locally available Foundry models:
 
