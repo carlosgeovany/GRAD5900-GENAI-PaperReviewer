@@ -294,36 +294,6 @@ pip install pytest
 5. Confirm RAGAS panel shows either metrics or explicit fallback reason.
 6. Confirm cost panel updates after OpenAI-backed calls.
 
-## Class Demo Walkthrough
-
-### Demo Script (6-8 minutes)
-
-1. `00:00-00:45` Problem framing:
-   - Explain that journal pre-checks are slow and fragmented across grammar, style, and research rigor.
-   - Position this app as a single workflow that coordinates specialized AI reviewers.
-2. `00:45-01:30` Architecture view:
-   - Show the two Mermaid diagrams in this README.
-   - Highlight model split: Foundry for `Editor/Research/Judge`, OpenAI for `Stylistic` and optional RAGAS.
-3. `01:30-03:00` Live run:
-   - Open the app with `streamlit run app.py`.
-   - Upload a sample manuscript.
-   - Paste journal requirements (or use a URL).
-   - Click `Run Multi-Agent Review`.
-4. `03:00-05:00` Results tour:
-   - `Agent Reviews`: show specialist outputs and Judge final verdict.
-   - `Requirements`: show alignment statuses (`Likely aligned`, `Partially aligned`, `Needs attention`).
-   - `RAGAS`: explain enabled vs fallback behavior.
-   - `Costs & Plan`: show token and cost telemetry.
-5. `05:00-06:30` Value and limitations:
-   - Value: faster revision cycles and clearer prioritization before submission.
-   - Limitation: advisory tool, not a replacement for peer review.
-
-### Suggested Talking Points
-
-1. Why multi-agent beats one-shot prompting for academic review.
-2. How self-reflection in the Judge improves final actionability.
-3. Why transparent plan + cost telemetry matters in production AI apps.
-
 ## Known Limitations
 
 1. Journal scraping relies on page structure; some sites may require manual requirement paste.
