@@ -286,7 +286,7 @@ with st.form("review_form", clear_on_submit=False):
     with input_col2:
         manual_requirements = st.text_area(
             "Or paste journal requirements manually (optional)",
-            height=149,
+            height=178,
         )
 
     run_clicked = st.form_submit_button("Review Paper", type="primary")
