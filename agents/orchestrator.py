@@ -14,7 +14,7 @@ from utils.journal_scraper import (
     JournalRequirements,
     heuristic_requirement_match,
     parse_manual_requirements,
-    scrape_journal_requirements,
+    scrape_and_filter_journal_requirements,
 )
 from utils.llm_factory import create_foundry_model, create_openai_model
 from utils.paper_brief import build_paper_brief
@@ -35,6 +35,7 @@ class OrchestratorAgent:
         research_llm = create_foundry_model(config, config.foundry_model_research)
         judge_llm = create_foundry_model(config, config.foundry_model_judge)
         stylistic_llm = create_openai_model(config, config.openai_model_stylistic)
+        self.requirement_llm = research_llm
 
         self.editor = EditorAgent(
             name="Editor",
@@ -90,7 +91,10 @@ class OrchestratorAgent:
         manual_requirements: str,
     ) -> Optional[JournalRequirements]:
         if journal_url.strip():
-            return scrape_journal_requirements(journal_url.strip())
+            return scrape_and_filter_journal_requirements(
+                url=journal_url.strip(),
+                llm=self.requirement_llm,
+            )
         if manual_requirements.strip():
             return parse_manual_requirements(manual_requirements)
         return None

@@ -17,9 +17,10 @@ Beyond review quality, the platform is designed for practical submission workflo
    - `Research` (claim support and citation cues)
    - `Judge` (final verdict + prioritized action plan with self-reflection)
 3. Ingests journal requirements from a URL or manual text.
-4. Scores requirement alignment with heuristic matching.
-5. Runs RAGAS-backed research-quality evaluation when configured.
-6. Tracks OpenAI token usage and cost estimate.
+4. For URL inputs, scrapes candidate lines and uses a Foundry LLM filter to keep only actionable requirements.
+5. Scores requirement alignment with heuristic matching.
+6. Runs RAGAS-backed research-quality evaluation when configured.
+7. Tracks OpenAI token usage and cost estimate.
 
 ## Architecture
 
@@ -28,9 +29,10 @@ Beyond review quality, the platform is designed for practical submission workflo
 1. User uploads manuscript and optional journal requirement input.
 2. File parser extracts text.
 3. Orchestrator builds a plan and executes specialist agents.
-4. Requirement matcher and RAGAS evaluator enrich the review.
-5. Judge agent synthesizes final critique.
-6. Streamlit renders all outputs and telemetry.
+4. Journal requirements from URL go through scraper + Foundry cleanup (heading/noise removal).
+5. Requirement matcher and RAGAS evaluator enrich the review.
+6. Judge agent synthesizes final critique.
+7. Streamlit renders all outputs and telemetry.
 
 ### Mermaid: System Architecture
 
@@ -39,7 +41,7 @@ flowchart LR
     U[User] --> UI[Streamlit UI app.py]
     UI --> FP[File Parser utils/file_parser.py]
     UI --> ORCH[Orchestrator agents/orchestrator.py]
-    UI --> JR[Journal Scraper + Matcher utils/journal_scraper.py]
+    UI --> JR[Journal Scraper + Foundry Requirement Filter + Matcher utils/journal_scraper.py]
     ORCH --> ED[Editor Agent Foundry]
     ORCH --> ST[Stylistic Agent OpenAI]
     ORCH --> RS[Research Agent Foundry]
@@ -67,6 +69,7 @@ sequenceDiagram
     participant Editor as Editor Agent
     participant Style as Stylistic Agent
     participant Research as Research Agent
+    participant ReqFilter as Foundry Requirement Filter
     participant Ragas as RAGAS Evaluator
     participant Judge as Judge Agent
     participant Cost as Cost Tracker
@@ -81,6 +84,8 @@ sequenceDiagram
     Style-->>Orch: Stylistic feedback
     Orch->>Research: Claim/citation validation
     Research-->>Orch: Research feedback
+    Orch->>ReqFilter: Clean scraped requirements (URL flow)
+    ReqFilter-->>Orch: Actionable requirement list
     Orch->>Ragas: Evaluate research response quality
     Ragas-->>Orch: Scores or fallback reason
     Orch->>Judge: Synthesize all outputs + self-critique
@@ -116,7 +121,8 @@ sequenceDiagram
 │   └── __init__.py
 └── tests/
     ├── test_file_parser.py
-    └── test_cost_tracker.py
+    ├── test_cost_tracker.py
+    └── test_journal_scraper.py
 ```
 
 ## Tech Stack
@@ -191,8 +197,6 @@ FOUNDRY_BASE_URL=
 FOUNDRY_MODEL_EDITOR=phi-4-mini-instruct-openvino-gpu:2
 FOUNDRY_MODEL_RESEARCH=Phi-4-mini-reasoning-openvino-gpu:2
 FOUNDRY_MODEL_JUDGE=qwen2.5-7b-instruct-openvino-gpu:2
-
-MAX_CHARS_PER_CHUNK=6000
 ```
 
 Where to put keys locally:
@@ -222,13 +226,11 @@ Then open the local URL shown by Streamlit (typically `http://localhost:8501`).
 2. Optionally provide:
    - a journal requirements URL, or
    - manually pasted requirements.
-3. Click `Run Multi-Agent Review`.
-4. Review tabs:
-   - `Paper`: extracted text preview
-   - `Agent Reviews`: Editor/Stylistic/Research/Judge outputs
-   - `Requirements`: scraped/manual requirement matching results
-   - `RAGAS`: evaluation metrics + status message
-   - `Costs & Plan`: token/cost summary and execution plan
+3. Click `Review Paper`.
+4. Review results on the single-page output:
+   - `Paper Brief`
+   - `Review Feedback` (Editor, Stylistic, Research)
+   - `Requirements Check`
 
 ## Model Assignment Strategy
 
@@ -300,9 +302,9 @@ pip install pytest
 ## Known Limitations
 
 1. Journal scraping relies on page structure; some sites may require manual requirement paste.
-2. RAGAS dependencies can be environment-sensitive.
-3. Full factual verification of claims still requires human review.
-4. Long documents may need chunk-aware orchestration improvements for best quality.
+2. Foundry requirement filtering improves signal quality, but you should still quickly verify extracted requirements.
+3. RAGAS dependencies can be environment-sensitive.
+4. Full factual verification of claims still requires human review.
 
 ## Ethics and Responsible Use
 
