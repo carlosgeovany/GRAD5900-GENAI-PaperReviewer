@@ -20,6 +20,164 @@ COST_HISTORY_PATH = Path(".cost_history.jsonl")
 
 
 st.set_page_config(page_title="Multi-Agent Paper Reviewer", layout="wide")
+THEME_CSS = """
+<style>
+:root {
+    --uconn-navy: #000E2F;
+    --uconn-gray: #7C878E;
+    --uconn-link: #013ECD;
+    --app-bg-1: #F2F4F7;
+    --app-bg-2: #E8EBF0;
+    --app-surface: #FFFFFF;
+    --app-surface-soft: #F6F7F9;
+    --app-text: #000E2F;
+    --app-text-muted: #5F6E87;
+}
+
+html, body, [class*="css"], .stApp {
+    font-family: "Gotham", "Proxima Nova", "Montserrat", "Avenir Next", "Segoe UI", sans-serif !important;
+}
+
+.stApp {
+    color: var(--app-text);
+    background:
+        radial-gradient(circle at 20% 0%, rgba(124, 135, 142, 0.14), transparent 40%),
+        linear-gradient(180deg, var(--app-bg-1) 0%, var(--app-bg-2) 100%);
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #ECEFF3 0%, #E2E7EE 100%);
+    border-right: 1px solid rgba(124, 135, 142, 0.5);
+}
+
+h1, h2, h3, h4, h5, h6, p, label, div, span, li {
+    color: var(--app-text);
+}
+
+[data-testid="stCaptionContainer"] {
+    color: var(--app-text-muted) !important;
+}
+
+a, a:visited {
+    color: var(--uconn-link) !important;
+}
+
+[data-testid="stMarkdownContainer"] a:hover {
+    text-decoration: underline;
+}
+
+.stButton > button,
+[data-testid="baseButton-primary"],
+button[kind="primary"] {
+    background: #000E2F !important;
+    color: #FFFFFF !important;
+    border: 1px solid #000E2F !important;
+    border-radius: 10px !important;
+}
+
+.stButton > button *,
+[data-testid="baseButton-primary"] *,
+button[kind="primary"] * {
+    color: #FFFFFF !important;
+}
+
+.stButton > button:hover,
+[data-testid="baseButton-primary"]:hover,
+button[kind="primary"]:hover {
+    background: #013ECD !important;
+    border-color: #013ECD !important;
+    color: #FFFFFF !important;
+    filter: none !important;
+}
+
+div[data-testid="stFormSubmitButton"] button {
+    background: #000E2F !important;
+    border: 1px solid #000E2F !important;
+    color: #FFFFFF !important;
+}
+
+div[data-testid="stFormSubmitButton"] button:hover,
+div[data-testid="stFormSubmitButton"] button:focus,
+div[data-testid="stFormSubmitButton"] button:active {
+    background: #013ECD !important;
+    border-color: #013ECD !important;
+    color: #FFFFFF !important;
+}
+
+div[data-testid="stFormSubmitButton"] button * {
+    color: #FFFFFF !important;
+}
+
+[data-testid="stFileUploaderDropzone"] svg {
+    color: #FFFFFF !important;
+    fill: #FFFFFF !important;
+    stroke: #FFFFFF !important;
+}
+
+[data-testid="stFileUploaderDropzone"] button {
+    background: #000E2F !important;
+    border: 1px solid #000E2F !important;
+    color: #FFFFFF !important;
+}
+
+[data-testid="stFileUploaderDropzone"] button:hover {
+    background: #013ECD !important;
+    border-color: #013ECD !important;
+}
+
+[data-testid="stFileUploaderDropzone"] button * {
+    color: #FFFFFF !important;
+}
+
+[data-baseweb="input"] > div,
+[data-baseweb="textarea"] > div {
+    background: #F6F7F9 !important;
+    border: 1px solid rgba(124, 135, 142, 0.7) !important;
+}
+
+input, textarea {
+    color: var(--app-text) !important;
+    caret-color: var(--app-text) !important;
+}
+
+div[data-testid="stExpander"] {
+    border: 1px solid rgba(124, 135, 142, 0.65);
+    border-radius: 12px;
+    background: transparent !important;
+}
+
+div[data-testid="stExpander"] details,
+div[data-testid="stExpander"] summary,
+div[data-testid="stExpander"] summary *,
+div[data-testid="stExpander"] [data-testid="stMarkdownContainer"],
+div[data-testid="stExpander"] [data-testid="stMarkdownContainer"] * {
+    color: #000E2F !important;
+    background: transparent !important;
+}
+
+div[data-testid="stExpander"] summary:hover,
+div[data-testid="stExpander"] summary:hover *,
+div[data-testid="stExpander"] summary:focus,
+div[data-testid="stExpander"] summary:focus *,
+div[data-testid="stExpander"] details[open] summary,
+div[data-testid="stExpander"] details[open] summary * {
+    color: #000E2F !important;
+    background: transparent !important;
+    text-decoration: none !important;
+}
+
+.stCodeBlock, code {
+    background: #F1F4F8 !important;
+    border: 1px solid rgba(124, 135, 142, 0.5);
+}
+
+hr {
+    border-color: rgba(124, 135, 142, 0.5) !important;
+}
+</style>
+"""
+st.markdown(THEME_CSS, unsafe_allow_html=True)
+
 st.title("Multi-Agent Paper Reviewer")
 st.caption(
     "Grammar, style, research validation, and final journal-readiness judgment with token-cost tracking."
@@ -203,25 +361,25 @@ def render_requirements_table(matches: List[dict]) -> str:
 
         rows.append(
             "<tr>"
-            f"<td style='padding:10px;border:1px solid #ddd;text-align:left;white-space:normal;"
-            f"word-break:break-word;max-width:320px;color:#ffffff'>{requirement}</td>"
-            f"<td style='padding:10px;border:1px solid #ddd;text-align:center;color:#ffffff'>{html.escape(status)}</td>"
-            f"<td style='padding:10px;border:1px solid #ddd;text-align:center;color:#ffffff'>{ratio_pct}</td>"
+            f"<td style='padding:10px;border:1px solid #7C878E;text-align:left;white-space:normal;"
+            f"word-break:break-word;max-width:320px;color:#000E2F'>{requirement}</td>"
+            f"<td style='padding:10px;border:1px solid #7C878E;text-align:center;color:#000E2F'>{html.escape(status)}</td>"
+            f"<td style='padding:10px;border:1px solid #7C878E;text-align:center;color:#000E2F'>{ratio_pct}</td>"
             "</tr>"
         )
 
     return (
         "<table style='width:100%;border-collapse:separate;border-spacing:0;"
-        "border:1px solid #d1d5db;border-radius:10px;overflow:hidden;font-size:0.95rem;"
-        "color:#ffffff;background:transparent'>"
+        "border:1px solid #7C878E;border-radius:10px;overflow:hidden;font-size:0.95rem;"
+        "color:#000E2F;background:transparent'>"
         "<thead>"
         "<tr>"
-        "<th style='padding:10px;border-right:1px solid #d1d5db;border-bottom:1px solid #d1d5db;"
-        "text-align:center;color:#ffffff;background:transparent'>Requirement</th>"
-        "<th style='padding:10px;border-right:1px solid #d1d5db;border-bottom:1px solid #d1d5db;"
-        "text-align:center;color:#ffffff;background:transparent'>Status</th>"
-        "<th style='padding:10px;border-bottom:1px solid #d1d5db;text-align:center;"
-        "color:#ffffff;background:transparent'>Coverage Ratio</th>"
+        "<th style='padding:10px;border-right:1px solid #7C878E;border-bottom:1px solid #7C878E;"
+        "text-align:center;color:#000E2F;background:transparent'>Requirement</th>"
+        "<th style='padding:10px;border-right:1px solid #7C878E;border-bottom:1px solid #7C878E;"
+        "text-align:center;color:#000E2F;background:transparent'>Status</th>"
+        "<th style='padding:10px;border-bottom:1px solid #7C878E;text-align:center;"
+        "color:#000E2F;background:transparent'>Coverage Ratio</th>"
         "</tr>"
         "</thead>"
         f"<tbody>{''.join(rows)}</tbody>"
