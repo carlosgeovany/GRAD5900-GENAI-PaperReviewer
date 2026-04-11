@@ -234,7 +234,6 @@ Then open the local URL shown by Streamlit (typically `http://localhost:8501`).
 
 ## App Screenshots
 
-
 1. Cost Tracking & Model Configuration
 ![Screenshot 2026-04-10 220514](assets/screenshots/Screenshot%202026-04-10%20220514.png)
 2. Upload paper
