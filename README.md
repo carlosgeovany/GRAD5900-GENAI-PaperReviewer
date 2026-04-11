@@ -232,6 +232,15 @@ Then open the local URL shown by Streamlit (typically `http://localhost:8501`).
    - `Review Feedback` (Editor, Stylistic, Research)
    - `Requirements Check`
 
+## App Screenshots
+
+Ordered by creation timestamp:
+
+1. ![Screenshot 2026-04-10 220514](assets/screenshots/Screenshot%202026-04-10%20220514.png)
+2. ![Screenshot 2026-04-10 220546](assets/screenshots/Screenshot%202026-04-10%20220546.png)
+3. ![Screenshot 2026-04-10 220641](assets/screenshots/Screenshot%202026-04-10%20220641.png)
+4. ![Screenshot 2026-04-10 220724](assets/screenshots/Screenshot%202026-04-10%20220724.png)
+
 ## Model Assignment Strategy
 
 Recommended role-based Foundry profile for this project:
