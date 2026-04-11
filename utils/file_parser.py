@@ -3,7 +3,6 @@
 import io
 import math
 from dataclasses import dataclass
-from typing import Tuple
 
 import fitz
 from docx import Document
@@ -54,9 +53,3 @@ def parse_uploaded_file(file_name: str, file_bytes: bytes) -> ParsedDocument:
         raise ValueError("No text extracted from the uploaded file.")
 
     return ParsedDocument(file_name=file_name, file_type=suffix, text=text, page_count=page_count)
-
-
-def truncate_for_display(text: str, max_chars: int = 3000) -> Tuple[str, bool]:
-    if len(text) <= max_chars:
-        return text, False
-    return text[:max_chars] + "\n\n...[truncated]...", True

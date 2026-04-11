@@ -30,11 +30,3 @@ class AppConfig:
         "FOUNDRY_MODEL_JUDGE",
         "qwen2.5-7b-instruct-openvino-gpu:2",
     )
-
-    max_chars_per_chunk: int = int(os.getenv("MAX_CHARS_PER_CHUNK", "6000"))
-
-    def has_openai(self) -> bool:
-        return bool(self.openai_api_key)
-
-    def has_foundry(self) -> bool:
-        return bool(self.foundry_base_url)

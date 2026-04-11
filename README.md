@@ -113,7 +113,7 @@ sequenceDiagram
 │   ├── ragas_evaluator.py
 │   ├── llm_factory.py
 │   ├── cost_tracker.py
-│   └── text_chunker.py
+│   └── __init__.py
 └── tests/
     ├── test_file_parser.py
     └── test_cost_tracker.py

@@ -24,7 +24,6 @@ from utils.ragas_evaluator import evaluate_research_quality_with_ragas
 @dataclass
 class PlanStep:
     step: str
-    description: str
 
 
 class OrchestratorAgent:
@@ -68,18 +67,18 @@ class OrchestratorAgent:
 
     def build_plan(self, has_requirements: bool) -> List[PlanStep]:
         plan = [
-            PlanStep("editor", "Run grammar and coherence review"),
-            PlanStep("stylistic", "Run style and tone review"),
-            PlanStep("research", "Validate research claims and support"),
+            PlanStep("editor"),
+            PlanStep("stylistic"),
+            PlanStep("research"),
         ]
 
         if has_requirements:
-            plan.append(PlanStep("requirements", "Match manuscript against journal requirements"))
+            plan.append(PlanStep("requirements"))
 
         plan.extend(
             [
-                PlanStep("ragas", "Evaluate claim-review quality with RAGAS"),
-                PlanStep("judge", "Run integrated judgment with self-reflection"),
+                PlanStep("ragas"),
+                PlanStep("judge"),
             ]
         )
 

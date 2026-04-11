@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List
 
-import pandas as pd
 import streamlit as st
 
 from agents.orchestrator import OrchestratorAgent
@@ -205,24 +204,24 @@ def render_requirements_table(matches: List[dict]) -> str:
         rows.append(
             "<tr>"
             f"<td style='padding:10px;border:1px solid #ddd;text-align:left;white-space:normal;"
-            f"word-break:break-word;max-width:320px'>{requirement}</td>"
-            f"<td style='padding:10px;border:1px solid #ddd;text-align:left;color:var(--text-color, #31333F)'>{html.escape(status)}</td>"
-            f"<td style='padding:10px;border:1px solid #ddd;text-align:left;color:var(--text-color, #31333F)'>{ratio_pct}</td>"
+            f"word-break:break-word;max-width:320px;color:#ffffff'>{requirement}</td>"
+            f"<td style='padding:10px;border:1px solid #ddd;text-align:center;color:#ffffff'>{html.escape(status)}</td>"
+            f"<td style='padding:10px;border:1px solid #ddd;text-align:center;color:#ffffff'>{ratio_pct}</td>"
             "</tr>"
         )
 
     return (
-        "<table style='width:85%;border-collapse:separate;border-spacing:0;"
+        "<table style='width:100%;border-collapse:separate;border-spacing:0;"
         "border:1px solid #d1d5db;border-radius:10px;overflow:hidden;font-size:0.95rem;"
-        "color:var(--text-color, #31333F);background:transparent'>"
+        "color:#ffffff;background:transparent'>"
         "<thead>"
         "<tr>"
         "<th style='padding:10px;border-right:1px solid #d1d5db;border-bottom:1px solid #d1d5db;"
-        "text-align:center;color:var(--text-color, #31333F);background:transparent'>Requirement</th>"
+        "text-align:center;color:#ffffff;background:transparent'>Requirement</th>"
         "<th style='padding:10px;border-right:1px solid #d1d5db;border-bottom:1px solid #d1d5db;"
-        "text-align:center;color:var(--text-color, #31333F);background:transparent'>Status</th>"
+        "text-align:center;color:#ffffff;background:transparent'>Status</th>"
         "<th style='padding:10px;border-bottom:1px solid #d1d5db;text-align:center;"
-        "color:var(--text-color, #31333F);background:transparent'>Coverage Ratio</th>"
+        "color:#ffffff;background:transparent'>Coverage Ratio</th>"
         "</tr>"
         "</thead>"
         f"<tbody>{''.join(rows)}</tbody>"
@@ -428,42 +427,8 @@ if "review_result" in st.session_state and "parsed_doc" in st.session_state:
     if req.get("source"):
         st.write(f"Source: **{req['source']}**")
         matches = req.get("match_results", [])
-        display_rows = []
-        for row in matches:
-            status_raw = str(row.get("status", "")).strip().lower()
-            if status_raw in {"likely aligned", "partially aligned"}:
-                status_value = "✅ " + str(row.get("status", "")).title()
-            else:
-                status_value = "⚠️ Needs Attention"
-
-            ratio = row.get("coverage_ratio", 0)
-            try:
-                ratio_value = f"{float(ratio) * 100:.0f}%"
-            except Exception:
-                ratio_value = "N/A"
-
-            display_rows.append(
-                {
-                    "Requirement": row.get("requirement", ""),
-                    "Status": status_value,
-                    "Coverage Ratio": ratio_value,
-                }
-            )
-
-        if display_rows:
-            req_df = pd.DataFrame(display_rows)
-            req_styler = req_df.style.set_table_styles(
-                [
-                    {"selector": "th", "props": [("text-align", "center")]},
-                    {"selector": "td", "props": [("text-align", "left")]},
-                ]
-            )
-            try:
-                req_styler = req_styler.hide(axis="index")
-            except Exception:
-                pass
-
-            st.table(req_styler)
+        if matches:
+            st.markdown(render_requirements_table(matches), unsafe_allow_html=True)
         else:
             st.info("No requirement matches were produced.")
     else:
