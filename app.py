@@ -4,14 +4,20 @@ import html
 import json
 import re
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, List
 
+import pandas as pd
 import streamlit as st
 
 from agents.orchestrator import OrchestratorAgent
 from utils.config import AppConfig
 from utils.cost_tracker import CostTracker
 from utils.file_parser import parse_uploaded_file
+
+
+COST_HISTORY_PATH = Path(".cost_history.jsonl")
 
 
 st.set_page_config(page_title="Multi-Agent Paper Reviewer", layout="wide")
@@ -30,6 +36,49 @@ SECTION_ALIASES = {
     "issues": {"issue", "issues", "concerns", "weaknesses", "gaps", "limitations", "risks"},
     "fixes": {"fix", "fixes", "recommendations", "actionable fixes", "next steps", "improvements"},
 }
+
+
+def load_cost_history() -> List[dict]:
+    if not COST_HISTORY_PATH.exists():
+        return []
+
+    items: List[dict] = []
+    for line in COST_HISTORY_PATH.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            items.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return items
+
+
+def append_cost_history(records: List[dict]) -> None:
+    if not records:
+        return
+
+    timestamp = datetime.now(timezone.utc).isoformat()
+    with COST_HISTORY_PATH.open("a", encoding="utf-8") as f:
+        for record in records:
+            payload = {"timestamp_utc": timestamp, **record}
+            f.write(json.dumps(payload) + "\n")
+
+
+def summarize_cost_history(items: List[dict]) -> dict:
+    calls = len(items)
+    prompt_tokens = int(sum(float(item.get("prompt_tokens", 0)) for item in items))
+    completion_tokens = int(sum(float(item.get("completion_tokens", 0)) for item in items))
+    total_tokens = prompt_tokens + completion_tokens
+    total_cost = float(sum(float(item.get("cost_usd", 0.0)) for item in items))
+
+    return {
+        "calls": calls,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": total_tokens,
+        "total_cost_usd": total_cost,
+    }
 
 
 def normalize_markdown(text: str) -> str:
@@ -155,19 +204,25 @@ def render_requirements_table(matches: List[dict]) -> str:
 
         rows.append(
             "<tr>"
-            f"<td style='padding:10px;border:1px solid #ddd;text-align:left'>{requirement}</td>"
-            f"<td style='padding:10px;border:1px solid #ddd;text-align:center'>{html.escape(status)}</td>"
-            f"<td style='padding:10px;border:1px solid #ddd;text-align:center'>{ratio_pct}</td>"
+            f"<td style='padding:10px;border:1px solid #ddd;text-align:left;white-space:normal;"
+            f"word-break:break-word;max-width:320px'>{requirement}</td>"
+            f"<td style='padding:10px;border:1px solid #ddd;text-align:left;color:var(--text-color, #31333F)'>{html.escape(status)}</td>"
+            f"<td style='padding:10px;border:1px solid #ddd;text-align:left;color:var(--text-color, #31333F)'>{ratio_pct}</td>"
             "</tr>"
         )
 
     return (
-        "<table style='width:100%;border-collapse:collapse;font-size:0.95rem'>"
+        "<table style='width:85%;border-collapse:separate;border-spacing:0;"
+        "border:1px solid #d1d5db;border-radius:10px;overflow:hidden;font-size:0.95rem;"
+        "color:var(--text-color, #31333F);background:transparent'>"
         "<thead>"
-        "<tr style='background:#f6f7f9'>"
-        "<th style='padding:10px;border:1px solid #ddd;text-align:center'>Requirement</th>"
-        "<th style='padding:10px;border:1px solid #ddd;text-align:center'>Status</th>"
-        "<th style='padding:10px;border:1px solid #ddd;text-align:center'>Coverage Ratio</th>"
+        "<tr>"
+        "<th style='padding:10px;border-right:1px solid #d1d5db;border-bottom:1px solid #d1d5db;"
+        "text-align:center;color:var(--text-color, #31333F);background:transparent'>Requirement</th>"
+        "<th style='padding:10px;border-right:1px solid #d1d5db;border-bottom:1px solid #d1d5db;"
+        "text-align:center;color:var(--text-color, #31333F);background:transparent'>Status</th>"
+        "<th style='padding:10px;border-bottom:1px solid #d1d5db;text-align:center;"
+        "color:var(--text-color, #31333F);background:transparent'>Coverage Ratio</th>"
         "</tr>"
         "</thead>"
         f"<tbody>{''.join(rows)}</tbody>"
@@ -188,8 +243,19 @@ def step_label(step: str) -> str:
 
 
 config = AppConfig()
+history_items = load_cost_history()
+history_summary = summarize_cost_history(history_items)
 
 with st.sidebar:
+    st.header("Cost Tracking")
+    c1, c2 = st.columns(2)
+    c1.metric("Calls", history_summary["calls"])
+    c2.metric("Total Tokens", history_summary["total_tokens"])
+    st.metric("OpenAI Cost (USD)", f"${history_summary['total_cost_usd']:.6f}")
+
+    st.caption(f"Persistent log file: {COST_HISTORY_PATH}")
+    st.markdown("---")
+
     st.header("Model Configuration")
     st.write("Foundry (Editor/Research/Judge)")
     st.code(
@@ -208,14 +274,22 @@ with st.sidebar:
         f"EMBEDDING MODEL: {config.openai_embedding_model}"
     )
 
-uploaded_file = st.file_uploader("Upload paper", type=["pdf", "docx", "txt"])
-journal_url = st.text_input("Journal requirements URL (optional)")
-manual_requirements = st.text_area(
-    "Or paste journal requirements manually (optional)",
-    height=140,
-)
+with st.form("review_form", clear_on_submit=False):
+    input_col1, input_col2 = st.columns(2)
+    with input_col1:
+        uploaded_file = st.file_uploader(
+            "Upload paper",
+            type=["pdf", "docx", "txt"],
+            accept_multiple_files=False,
+        )
+        journal_url = st.text_input("Journal requirements URL (optional)")
+    with input_col2:
+        manual_requirements = st.text_area(
+            "Or paste journal requirements manually (optional)",
+            height=149,
+        )
 
-run_clicked = st.button("Run Multi-Agent Review", type="primary")
+    run_clicked = st.form_submit_button("Review Paper", type="primary")
 
 if run_clicked:
     if uploaded_file is None:
@@ -224,36 +298,49 @@ if run_clicked:
         thinking_window = st.empty()
         try:
             with thinking_window.container():
-                status = st.status("Thinking Model", expanded=True)
                 run_start = time.time()
-                status.write(f"📄 **Input file:** {uploaded_file.name}")
-                status.write("🧠 Building execution flow and initializing agents.")
+                st.markdown("<div style='font-size:14px;font-weight:600'>Thinking...</div>", unsafe_allow_html=True)
+                thinking_box = st.empty()
+                recent_steps: List[str] = []
+
+                def render_thinking() -> None:
+                    if not recent_steps:
+                        thinking_box.markdown(
+                            "<div style='font-size:12px;line-height:1.35'>initializing workflow.</div>",
+                            unsafe_allow_html=True,
+                        )
+                        return
+
+                    last_three = recent_steps[-3:]
+                    lines = [html.escape(step_text) for step_text in last_three]
+                    thinking_box.markdown(
+                        "<div style='font-size:12px;line-height:1.35'>"
+                        + "<br>".join(lines)
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                recent_steps.append(f"Parsing manuscript {uploaded_file.name}.")
+                render_thinking()
 
                 parsed = parse_uploaded_file(uploaded_file.name, uploaded_file.getvalue())
-                status.write(f"✅ Parsed successfully ({parsed.page_count} pages detected).")
+                recent_steps.append(f"Parsed manuscript ({parsed.page_count} pages). Initializing agents.")
+                render_thinking()
 
                 tracker = CostTracker()
                 orchestrator = OrchestratorAgent(config=config, tracker=tracker)
                 has_requirements = bool(journal_url.strip() or manual_requirements.strip())
-                status.write("**Planned steps:**")
-                for idx, plan_step in enumerate(orchestrator.build_plan(has_requirements), start=1):
-                    status.write(f"{idx}. {step_label(plan_step.step)}")
-
-                event_count = {"value": 0}
-                icon_map = {
-                    "in_progress": "⏳",
-                    "completed": "✅",
-                    "fallback": "⚠️",
-                    "skipped": "⏭️",
-                }
+                plan = orchestrator.build_plan(has_requirements)
+                plan_text = "; ".join(f"{idx}. {step_label(s.step)}" for idx, s in enumerate(plan, start=1))
+                recent_steps.append(f"Running plan: {plan_text}")
+                render_thinking()
 
                 def on_progress(event: dict) -> None:
-                    event_count["value"] += 1
                     step = step_label(event.get("step", "step"))
                     step_status = event.get("status", "in_progress")
                     note = event.get("note", "")
-                    icon = icon_map.get(step_status, "•")
-                    status.write(f"{icon} **{step}** ({step_status}): {note}")
+                    recent_steps.append(f"{step} [{step_status}] - {note}")
+                    render_thinking()
 
                 result = orchestrator.run(
                     paper_text=parsed.text,
@@ -263,18 +350,20 @@ if run_clicked:
                     progress_callback=on_progress,
                 )
 
+                append_cost_history([record.__dict__ for record in tracker.records])
+
                 elapsed = time.time() - run_start
                 brief = result.get("paper_brief", {})
-                status.write(
-                    f"📝 **Paper brief:** {brief.get('title', 'Unknown title')} | "
-                    f"topic: {brief.get('topic', 'Unknown')}"
+                ragas = result.get("ragas", {})
+                recent_steps.append(
+                    f"Completed in {elapsed:.1f}s. RAGAS enabled={ragas.get('enabled', False)}. "
+                    f"Paper: {brief.get('title', 'Unknown title')}"
                 )
-                status.write(f"📊 **RAGAS details:** {result.get('ragas', {})}")
-                status.write(f"⏱️ Completed in {elapsed:.1f}s with {event_count['value']} progress events.")
-                status.update(label="Thinking complete", state="complete", expanded=True)
+                render_thinking()
 
             st.session_state["review_result"] = result
             st.session_state["parsed_doc"] = parsed
+            st.rerun()
         except Exception as exc:
             st.exception(exc)
 
@@ -282,78 +371,100 @@ if "review_result" in st.session_state and "parsed_doc" in st.session_state:
     result = st.session_state["review_result"]
     parsed = st.session_state["parsed_doc"]
 
-    tab1, tab2, tab3, tab4 = st.tabs(
-        ["Paper", "Review Feedbacks", "Requirements", "Costs & Plan"]
+    st.subheader("Paper Brief")
+    st.write(f"File: **{parsed.file_name}** ({parsed.file_type.upper()})")
+
+    brief = result.get("paper_brief", {})
+    title = html.escape(str(brief.get("title", "Unknown")))
+    topic = html.escape(str(brief.get("topic", "Unknown")))
+    pages = int(brief.get("page_count", parsed.page_count))
+    keywords = [html.escape(str(k)) for k in brief.get("keywords", [])]
+
+    keywords_html = " ".join(
+        [
+            f"<span style='background:#dbeafe;color:#111827;border:1px solid #93c5fd;"
+            f"border-radius:999px;padding:4px 10px;margin-right:6px'>{k}</span>"
+            for k in keywords
+        ]
+    ) or "Not available"
+
+    st.markdown(
+        (
+            "<div style='font-size:1.2rem;line-height:1.9'>"
+            f"<div><strong>Title:</strong> {title}</div>"
+            f"<div><strong>Topic:</strong> {topic}</div>"
+            f"<div><strong>Pages:</strong> {pages}</div>"
+            f"<div><strong>Keywords:</strong> {keywords_html}</div>"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
     )
 
-    with tab1:
-        st.subheader("Paper Brief")
-        st.write(f"File: **{parsed.file_name}** ({parsed.file_type.upper()})")
+    st.markdown("---")
+    st.subheader("Review Feedback")
+    outputs = result.get("outputs", {})
+    paper_title = result.get("paper_brief", {}).get("title", "")
+    labels = {
+        "editor": "Editor Feedback",
+        "stylistic": "Stylistic Feedback",
+        "research": "Research Feedback",
+    }
 
-        brief = result.get("paper_brief", {})
-        title = html.escape(str(brief.get("title", "Unknown")))
-        topic = html.escape(str(brief.get("topic", "Unknown")))
-        pages = int(brief.get("page_count", parsed.page_count))
-        keywords = [html.escape(str(k)) for k in brief.get("keywords", [])]
+    for key in ["editor", "stylistic", "research"]:
+        if key not in outputs:
+            continue
 
-        keywords_html = " ".join(
-            [f"<span style='background:#eef3ff;border:1px solid #d5e2ff;border-radius:999px;padding:4px 10px;margin-right:6px'>{k}</span>" for k in keywords]
-        ) or "Not available"
+        agent = outputs[key]
+        base_text = agent.get("details", "")
+        clean_text = normalize_markdown(strip_title_lines(base_text, paper_title))
+        sectioned_markdown = format_feedback_sections(clean_text)
 
-        st.markdown(
-            (
-                "<div style='font-size:1.2rem;line-height:1.8'>"
-                f"<div><strong>Title:</strong> {title}</div>"
-                f"<div><strong>Topic:</strong> {topic}</div>"
-                f"<div><strong>Pages:</strong> {pages}</div>"
-                f"<div><strong>Keywords:</strong> {keywords_html}</div>"
-                "</div>"
-            ),
-            unsafe_allow_html=True,
-        )
+        with st.expander(labels[key], expanded=False):
+            st.markdown(sectioned_markdown)
 
-    with tab2:
-        outputs = result.get("outputs", {})
-        paper_title = result.get("paper_brief", {}).get("title", "")
-        labels = {
-            "editor": "Editor Feedback",
-            "stylistic": "Stylistic Feedback",
-            "research": "Research Feedback",
-        }
+    st.markdown("---")
+    st.subheader("Requirements Check")
+    req = result.get("requirements", {})
+    if req.get("source"):
+        st.write(f"Source: **{req['source']}**")
+        matches = req.get("match_results", [])
+        display_rows = []
+        for row in matches:
+            status_raw = str(row.get("status", "")).strip().lower()
+            if status_raw in {"likely aligned", "partially aligned"}:
+                status_value = "✅ " + str(row.get("status", "")).title()
+            else:
+                status_value = "⚠️ Needs Attention"
 
-        for key in ["editor", "stylistic", "research"]:
-            if key not in outputs:
-                continue
+            ratio = row.get("coverage_ratio", 0)
+            try:
+                ratio_value = f"{float(ratio) * 100:.0f}%"
+            except Exception:
+                ratio_value = "N/A"
 
-            agent = outputs[key]
-            base_text = agent.get("details", "")
-            clean_text = normalize_markdown(strip_title_lines(base_text, paper_title))
-            sectioned_markdown = format_feedback_sections(clean_text)
+            display_rows.append(
+                {
+                    "Requirement": row.get("requirement", ""),
+                    "Status": status_value,
+                    "Coverage Ratio": ratio_value,
+                }
+            )
 
-            with st.expander(labels[key], expanded=(key == "stylistic")):
-                st.markdown(sectioned_markdown)
+        if display_rows:
+            req_df = pd.DataFrame(display_rows)
+            req_styler = req_df.style.set_table_styles(
+                [
+                    {"selector": "th", "props": [("text-align", "center")]},
+                    {"selector": "td", "props": [("text-align", "left")]},
+                ]
+            )
+            try:
+                req_styler = req_styler.hide(axis="index")
+            except Exception:
+                pass
 
-    with tab3:
-        st.subheader("Journal Requirement Matching")
-        req = result.get("requirements", {})
-        if req.get("source"):
-            st.write(f"Source: **{req['source']}**")
-            matches = req.get("match_results", [])
-            table_html = render_requirements_table(matches)
-            st.markdown(table_html, unsafe_allow_html=True)
+            st.table(req_styler)
         else:
-            st.info("No journal requirements were provided.")
-
-    with tab4:
-        st.subheader("Cost Tracking")
-        costs = result.get("costs", {})
-        col1, col2, col3 = st.columns(3)
-        col1.metric("API Calls", int(costs.get("calls", 0)))
-        col2.metric("Total Tokens", int(costs.get("total_tokens", 0)))
-        col3.metric("OpenAI Cost (USD)", f"${costs.get('total_cost_usd', 0.0):.6f}")
-
-        st.markdown("### Execution Plan")
-        st.json(result.get("plan", []), expanded=False)
-
-        with st.expander("Raw Result JSON"):
-            st.code(json.dumps(result, indent=2), language="json")
+            st.info("No requirement matches were produced.")
+    else:
+        st.info("No journal requirements were provided.")
