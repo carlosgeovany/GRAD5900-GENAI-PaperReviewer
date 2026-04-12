@@ -7,3 +7,4 @@
 .cost_history.jsonl
 .streamlit_stderr.log
 .streamlit_stdout.log
+.streamlit_stderr.log
