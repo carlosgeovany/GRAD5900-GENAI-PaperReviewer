@@ -16,9 +16,7 @@ html, body, [class*="css"], .stApp {
 
 .stApp {
     color: var(--app-text);
-    background:
-        radial-gradient(circle at 20% 0%, rgba(124, 135, 142, 0.14), transparent 40%),
-        linear-gradient(180deg, var(--app-bg-1) 0%, var(--app-bg-2) 100%);
+    background: linear-gradient(180deg, #ECEFF3 0%, #E2E7EE 100%);
 }
 
 [data-testid="stSidebar"] {
@@ -84,10 +82,23 @@ div[data-testid="stFormSubmitButton"] button * {
     color: #FFFFFF !important;
 }
 
+[data-testid="stFileUploaderDropzone"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #000E2F !important;
+    border-radius: 12px !important;
+}
+
 [data-testid="stFileUploaderDropzone"] svg {
-    color: #FFFFFF !important;
-    fill: #FFFFFF !important;
-    stroke: #FFFFFF !important;
+    color: #000E2F !important;
+    fill: #000E2F !important;
+    stroke: #000E2F !important;
+}
+
+/* Uploader helper text (e.g., max file size and accepted formats) */
+[data-testid="stFileUploader"] small,
+[data-testid="stFileUploader"] [data-testid*="DropzoneInstructions"],
+[data-testid="stFileUploader"] [data-testid*="DropzoneInstructions"] * {
+    color: #000E2F !important;
 }
 
 [data-testid="stFileUploaderDropzone"] button {
@@ -103,6 +114,29 @@ div[data-testid="stFormSubmitButton"] button * {
 
 [data-testid="stFileUploaderDropzone"] button * {
     color: #FFFFFF !important;
+}
+
+[data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"],
+[data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] * {
+    color: #FFFFFF !important;
+}
+
+[data-testid="stFileUploaderDropzone"] button svg,
+[data-testid="stFileUploaderDropzone"] button svg * {
+    fill: #FFFFFF !important;
+    stroke: #FFFFFF !important;
+}
+
+/* Uploaded file name/details should stay white */
+[data-testid="stFileUploader"] [data-testid*="UploadedFile"],
+[data-testid="stFileUploader"] [data-testid*="uploadedFile"],
+[data-testid="stFileUploader"] [data-testid*="FileName"],
+[data-testid="stFileUploader"] [data-testid*="fileName"],
+[data-testid="stFileUploader"] [role="listitem"],
+[data-testid="stFileUploader"] [role="listitem"] * {
+    color: #FFFFFF !important;
+    fill: #FFFFFF !important;
+    stroke: #FFFFFF !important;
 }
 
 [data-baseweb="input"] > div,
@@ -161,11 +195,59 @@ div[data-testid="stExpander"] details[open] summary * {
     text-decoration: none !important;
 }
 
-.stCodeBlock, code {
-    background: #F1F4F8 !important;
-    border: 1px solid rgba(124, 135, 142, 0.5);
+[data-testid="stSidebar"] [data-testid="stCodeBlock"],
+[data-testid="stSidebar"] .stCodeBlock,
+[data-testid="stSidebar"] pre,
+[data-testid="stSidebar"] code {
+    color: #000E2F !important;
+    background: #FFFFFF !important;
+}
+
+[data-testid="stSidebar"] pre code,
+[data-testid="stSidebar"] pre code span,
+[data-testid="stSidebar"] .stCodeBlock code,
+[data-testid="stSidebar"] .stCodeBlock code span {
+    color: #000E2F !important;
+    background: transparent !important;
 }
 
 hr {
     border-color: rgba(124, 135, 142, 0.5) !important;
+}
+
+/* Streamlit top header bar */
+header[data-testid="stHeader"] {
+    background: linear-gradient(180deg, #ECEFF3 0%, #E2E7EE 100%);
+}
+
+/* Optional: toolbar icons/text in that header */
+[data-testid="stToolbar"],
+[data-testid="stToolbar"] * {
+    color: #000E2F !important;
+}
+
+/* Sidebar toggle icon (both expanded/collapsed states) */
+[data-testid="collapsedControl"] button,
+[data-testid="collapsedControl"] button *,
+[data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebarCollapseButton"] * {
+    color: #000E2F !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+[data-testid="collapsedControl"] svg,
+[data-testid="collapsedControl"] svg *,
+[data-testid="stSidebarCollapseButton"] svg,
+[data-testid="stSidebarCollapseButton"] svg * {
+    fill: #000E2F !important;
+    stroke: #000E2F !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+[data-testid="collapsedControl"],
+[data-testid="stSidebarCollapseButton"] {
+    opacity: 1 !important;
+    visibility: visible !important;
 }

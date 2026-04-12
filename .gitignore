@@ -5,3 +5,5 @@
 .pytest_cache/
 .streamlit/
 .cost_history.jsonl
+.streamlit_stderr.log
+.streamlit_stdout.log
