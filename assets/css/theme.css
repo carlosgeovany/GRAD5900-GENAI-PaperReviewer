@@ -181,7 +181,7 @@ div[data-testid="stExpander"] summary *,
 div[data-testid="stExpander"] [data-testid="stMarkdownContainer"],
 div[data-testid="stExpander"] [data-testid="stMarkdownContainer"] * {
     color: #000E2F !important;
-    background: transparent !important;
+    background: #FFFFFF !important;
 }
 
 div[data-testid="stExpander"] summary:hover,
