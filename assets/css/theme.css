@@ -111,26 +111,23 @@ div[data-testid="stFormSubmitButton"] button * {
     border: 1px solid rgba(124, 135, 142, 0.7) !important;
 }
 
-div[data-testid="stChatInput"] [data-baseweb="textarea"] > div,
-div[data-testid="stChatInput"] [data-baseweb="input"] > div,
-div[data-testid="stChatInput"] textarea,
-div[data-testid="stChatInput"] input {
+div[data-testid="stTextInput"] div[data-baseweb="input"]:has(input[aria-label="Ask a follow-up question about this review..."]) {
     background: transparent !important;
     border: 1px solid #7C878E !important;
-    border-radius: 12px !important;
+    border-radius: 999px !important;
+}
+
+div[data-testid="stTextInput"] input[aria-label="Ask a follow-up question about this review..."] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    border-radius: 999px !important;
+    padding-top: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+    padding-left: 0.9rem !important;
+    padding-right: 0.9rem !important;
     color: #000E2F !important;
-}
-
-div[data-testid="stChatInput"] button {
-    background: #000E2F !important;
-    border: 1px solid #000E2F !important;
-    color: #FFFFFF !important;
-}
-
-div[data-testid="stChatInput"] button:hover {
-    background: #013ECD !important;
-    border-color: #013ECD !important;
-    color: #FFFFFF !important;
 }
 
 input, textarea {

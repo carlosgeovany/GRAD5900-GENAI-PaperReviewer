@@ -360,6 +360,14 @@ def generate_review_chat_response(
     return answer.strip() if answer.strip() else "I could not generate a useful response for that question."
 
 
+def queue_review_chat_question() -> None:
+    question = str(st.session_state.get("review_chat_input", "")).strip()
+    if not question:
+        return
+    st.session_state["review_chat_pending"] = question
+    st.session_state["review_chat_input"] = ""
+
+
 config = AppConfig()
 history_items = load_cost_history()
 history_summary = summarize_cost_history(history_items)
@@ -571,28 +579,38 @@ if "review_result" in st.session_state and "parsed_doc" in st.session_state:
     for message in st.session_state["review_chat_messages"]:
         role = message.get("role", "assistant")
         align = "right" if role == "user" else "left"
+        icon = "👤" if role == "user" else "🔎"
         safe_content = html.escape(str(message.get("content", ""))).replace("\n", "<br>")
         st.markdown(
             (
                 f"<div style='text-align:{align};background:transparent;"
                 "padding:2px 0;margin:2px 0;font-size:0.98rem;color:#000E2F'>"
-                f"{safe_content}</div>"
+                f"{icon} {safe_content}</div>"
             ),
             unsafe_allow_html=True,
         )
 
-    user_question = st.chat_input("Ask a follow-up question about this review...")
-    if user_question:
-        st.session_state["review_chat_messages"].append({"role": "user", "content": user_question})
-        with st.spinner("Generating response..."):
-            assistant_response = generate_review_chat_response(
-                question=user_question,
-                history=st.session_state["review_chat_messages"],
-                result=result,
-                parsed_doc=parsed,
-                config=config,
+    st.text_input(
+        "Ask a follow-up question about this review...",
+        key="review_chat_input",
+        placeholder="Ask follow-up questions on claims, citations, novelty, or revision recommendations.",
+        label_visibility="collapsed",
+        on_change=queue_review_chat_question,
+    )
+
+    if st.session_state.get("review_chat_pending"):
+        user_question = str(st.session_state.pop("review_chat_pending", "")).strip()
+        if user_question:
+            st.session_state["review_chat_messages"].append({"role": "user", "content": user_question})
+            with st.spinner("Generating response..."):
+                assistant_response = generate_review_chat_response(
+                    question=user_question,
+                    history=st.session_state["review_chat_messages"],
+                    result=result,
+                    parsed_doc=parsed,
+                    config=config,
+                )
+            st.session_state["review_chat_messages"].append(
+                {"role": "assistant", "content": assistant_response}
             )
-        st.session_state["review_chat_messages"].append(
-            {"role": "assistant", "content": assistant_response}
-        )
-        st.rerun()
+            st.rerun()
