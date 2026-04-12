@@ -14,13 +14,15 @@ Beyond review quality, the platform is designed for practical submission workflo
 2. Runs specialized agents:
    - `Editor` (grammar, clarity, coherence)
    - `Stylistic` (tone, readability, academic style)
-   - `Research` (claim support and citation cues)
+   - `Research` (web-backed claim validation, citation existence checks, novelty/overlap risk signal)
    - `Judge` (final verdict + prioritized action plan with self-reflection)
 3. Ingests journal requirements from a URL or manual text.
 4. For URL inputs, scrapes candidate lines and uses a Foundry LLM filter to keep only actionable requirements.
-5. Scores requirement alignment with heuristic matching.
-6. Runs RAGAS-backed research-quality evaluation when configured.
-7. Tracks OpenAI token usage and cost estimate.
+5. Uses OpenAlex/Crossref evidence snapshots inside the Research agent to flag unsupported claims and suspicious citations.
+6. Scores requirement alignment with heuristic matching.
+7. Runs RAGAS-backed research-quality evaluation when configured.
+8. Supports post-review follow-up chat grounded in the generated review output.
+9. Tracks OpenAI token usage and cost estimate.
 
 ## Architecture
 
@@ -30,9 +32,10 @@ Beyond review quality, the platform is designed for practical submission workflo
 2. File parser extracts text.
 3. Orchestrator builds a plan and executes specialist agents.
 4. Journal requirements from URL go through scraper + Foundry cleanup (heading/noise removal).
-5. Requirement matcher and RAGAS evaluator enrich the review.
-6. Judge agent synthesizes final critique.
-7. Streamlit renders all outputs and telemetry.
+5. Research agent enriches analysis with OpenAlex/Crossref web validation signals.
+6. Requirement matcher and RAGAS evaluator enrich the review.
+7. Judge agent synthesizes final critique.
+8. Streamlit renders outputs and supports follow-up Q&A chat over review context.
 
 ### Mermaid: System Architecture
 
@@ -42,6 +45,7 @@ flowchart LR
     UI --> FP[File Parser utils/file_parser.py]
     UI --> ORCH[Orchestrator agents/orchestrator.py]
     UI --> JR[Journal Scraper + Foundry Requirement Filter + Matcher utils/journal_scraper.py]
+    ORCH --> WR[Web Research Validation utils/web_research.py]
     ORCH --> ED[Editor Agent Foundry]
     ORCH --> ST[Stylistic Agent OpenAI]
     ORCH --> RS[Research Agent Foundry]
@@ -51,6 +55,7 @@ flowchart LR
     RG --> CT
     FP --> ORCH
     JR --> ORCH
+    WR --> ORCH
     ED --> ORCH
     ST --> ORCH
     RS --> ORCH
@@ -69,9 +74,11 @@ sequenceDiagram
     participant Editor as Editor Agent
     participant Style as Stylistic Agent
     participant Research as Research Agent
+    participant WebVal as Web Validation (OpenAlex/Crossref)
     participant ReqFilter as Foundry Requirement Filter
     participant Ragas as RAGAS Evaluator
     participant Judge as Judge Agent
+    participant Chat as Review Chat
     participant Cost as Cost Tracker
 
     User->>UI: Upload paper + optional journal input
@@ -83,6 +90,8 @@ sequenceDiagram
     Orch->>Style: Style/tone review
     Style-->>Orch: Stylistic feedback
     Orch->>Research: Claim/citation validation
+    Research->>WebVal: Verify claims/citations/novelty signals
+    WebVal-->>Research: Evidence snapshot + risk labels
     Research-->>Orch: Research feedback
     Orch->>ReqFilter: Clean scraped requirements (URL flow)
     ReqFilter-->>Orch: Actionable requirement list
@@ -92,6 +101,8 @@ sequenceDiagram
     Judge-->>Orch: Final verdict and action plan
     Orch->>Cost: Aggregate token/cost usage
     Orch-->>UI: Plan + outputs + requirements + scores + costs
+    User->>Chat: Ask follow-up questions
+    Chat-->>User: Context-grounded answers
     UI-->>User: Render tabs and final review
 ```
 
@@ -115,6 +126,7 @@ sequenceDiagram
 │   ├── config.py
 │   ├── file_parser.py
 │   ├── journal_scraper.py
+│   ├── web_research.py
 │   ├── ragas_evaluator.py
 │   ├── llm_factory.py
 │   ├── cost_tracker.py
@@ -122,7 +134,8 @@ sequenceDiagram
 └── tests/
     ├── test_file_parser.py
     ├── test_cost_tracker.py
-    └── test_journal_scraper.py
+    ├── test_journal_scraper.py
+    └── test_web_research.py
 ```
 
 ## Tech Stack
@@ -231,6 +244,7 @@ Then open the local URL shown by Streamlit (typically `http://localhost:8501`).
    - `Paper Brief`
    - `Review Feedback` (Editor, Stylistic, Research)
    - `Requirements Check`
+5. Use `Review Chat` for follow-up questions on claims, citations, novelty, or revision actions.
 
 ## App Screenshots
 
@@ -316,13 +330,15 @@ pip install pytest
 4. Provide journal requirements and inspect alignment table.
 5. Confirm RAGAS panel shows either metrics or explicit fallback reason.
 6. Confirm cost panel updates after OpenAI-backed calls.
+7. Ask follow-up questions in `Review Chat` and confirm responses are grounded in the latest review context.
 
 ## Known Limitations
 
 1. Journal scraping relies on page structure; some sites may require manual requirement paste.
 2. Foundry requirement filtering improves signal quality, but you should still quickly verify extracted requirements.
-3. RAGAS dependencies can be environment-sensitive.
-4. Full factual verification of claims still requires human review.
+3. Web validation uses public indexes (OpenAlex/Crossref) and provides risk signals, not definitive misconduct judgments.
+4. RAGAS dependencies can be environment-sensitive.
+5. Full factual verification of claims still requires human review.
 
 ## Ethics and Responsible Use
 
@@ -344,4 +360,3 @@ pip install pytest
 2. Add/update tests when changing logic.
 3. Run compile/test checks.
 4. Open a PR with a short summary and validation notes.
-
