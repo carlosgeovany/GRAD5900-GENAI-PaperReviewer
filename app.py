@@ -9,11 +9,13 @@ from pathlib import Path
 from typing import Dict, List
 
 import streamlit as st
+from langchain_core.messages import HumanMessage, SystemMessage
 
 from agents.orchestrator import OrchestratorAgent
 from utils.config import AppConfig
 from utils.cost_tracker import CostTracker
 from utils.file_parser import parse_uploaded_file
+from utils.llm_factory import create_foundry_model, create_openai_model, invoke_with_tracking
 
 
 COST_HISTORY_PATH = Path(".cost_history.jsonl")
@@ -133,6 +135,28 @@ div[data-testid="stFormSubmitButton"] button * {
 [data-baseweb="textarea"] > div {
     background: #F6F7F9 !important;
     border: 1px solid rgba(124, 135, 142, 0.7) !important;
+}
+
+div[data-testid="stChatInput"] [data-baseweb="textarea"] > div,
+div[data-testid="stChatInput"] [data-baseweb="input"] > div,
+div[data-testid="stChatInput"] textarea,
+div[data-testid="stChatInput"] input {
+    background: transparent !important;
+    border: 1px solid #7C878E !important;
+    border-radius: 12px !important;
+    color: #000E2F !important;
+}
+
+div[data-testid="stChatInput"] button {
+    background: #000E2F !important;
+    border: 1px solid #000E2F !important;
+    color: #FFFFFF !important;
+}
+
+div[data-testid="stChatInput"] button:hover {
+    background: #013ECD !important;
+    border-color: #013ECD !important;
+    color: #FFFFFF !important;
 }
 
 input, textarea {
@@ -399,6 +423,111 @@ def step_label(step: str) -> str:
     return labels.get(step, step.replace("_", " ").title())
 
 
+def format_elapsed_mm_ss(total_seconds: float) -> str:
+    safe_seconds = max(int(total_seconds), 0)
+    minutes = safe_seconds // 60
+    seconds = safe_seconds % 60
+    return f"{minutes}m {seconds}s"
+
+
+def create_review_chat_model(config: AppConfig):
+    foundry_llm = create_foundry_model(config, config.foundry_model_judge, temperature=0.2)
+    if foundry_llm is not None:
+        return foundry_llm, "foundry", config.foundry_model_judge or "fallback"
+
+    openai_llm = create_openai_model(config, config.openai_model_stylistic, temperature=0.2)
+    if openai_llm is not None:
+        return openai_llm, "openai", config.openai_model_stylistic or "fallback"
+
+    return None, "", ""
+
+
+def _build_review_chat_context(result: dict, parsed_doc) -> str:
+    brief = result.get("paper_brief", {})
+    outputs = result.get("outputs", {})
+    requirements = result.get("requirements", {})
+    ragas = result.get("ragas", {})
+
+    sections = [
+        f"File: {parsed_doc.file_name}",
+        f"Title: {brief.get('title', 'Unknown')}",
+        f"Topic: {brief.get('topic', 'Unknown')}",
+        f"Pages: {brief.get('page_count', parsed_doc.page_count)}",
+        "",
+        "Editor Feedback:",
+        str(outputs.get("editor", {}).get("details", ""))[:2200],
+        "",
+        "Stylistic Feedback:",
+        str(outputs.get("stylistic", {}).get("details", ""))[:2200],
+        "",
+        "Research Feedback:",
+        str(outputs.get("research", {}).get("details", ""))[:2600],
+        "",
+        f"Requirements Source: {requirements.get('source', 'None')}",
+        f"Requirements Matches (first 12): {str(requirements.get('match_results', [])[:12])}",
+        f"RAGAS Summary: {str(ragas)[:1200]}",
+    ]
+
+    return "\n".join(sections)
+
+
+def generate_review_chat_response(
+    question: str,
+    history: List[dict],
+    result: dict,
+    parsed_doc,
+    config: AppConfig,
+) -> str:
+    llm, provider, model_name = create_review_chat_model(config)
+    if llm is None:
+        return (
+            "No chat model is currently configured. Set Foundry base/model settings or OpenAI settings "
+            "to enable follow-up Q&A."
+        )
+
+    history_lines = []
+    for msg in history[-6:]:
+        role = msg.get("role", "user").upper()
+        content = str(msg.get("content", "")).strip()
+        if content:
+            history_lines.append(f"{role}: {content}")
+
+    context_blob = _build_review_chat_context(result, parsed_doc)
+    prompt = [
+        SystemMessage(
+            content=(
+                "You are a manuscript review assistant. Answer follow-up questions using the provided review context. "
+                "Be concise, practical, and transparent about uncertainty. If asked about plagiarism, provide risk "
+                "signals and recommend verification steps; do not assert misconduct as fact."
+            )
+        ),
+        HumanMessage(
+            content=(
+                "Review context:\n"
+                f"{context_blob}\n\n"
+                "Recent chat history:\n"
+                f"{chr(10).join(history_lines) if history_lines else 'None'}\n\n"
+                f"User question:\n{question}"
+            )
+        ),
+    ]
+
+    chat_tracker = CostTracker()
+    answer, error = invoke_with_tracking(
+        llm=llm,
+        prompt=prompt,
+        provider=provider,
+        model_name=model_name,
+        tracker=chat_tracker,
+    )
+    if chat_tracker.records:
+        append_cost_history([record.__dict__ for record in chat_tracker.records])
+
+    if error:
+        return f"Could not generate chat response due to model error: {error}"
+    return answer.strip() if answer.strip() else "I could not generate a useful response for that question."
+
+
 config = AppConfig()
 history_items = load_cost_history()
 history_summary = summarize_cost_history(history_items)
@@ -520,6 +649,8 @@ if run_clicked:
 
             st.session_state["review_result"] = result
             st.session_state["parsed_doc"] = parsed
+            st.session_state["review_chat_messages"] = []
+            st.session_state["review_elapsed_seconds"] = elapsed
             st.rerun()
         except Exception as exc:
             st.exception(exc)
@@ -527,6 +658,12 @@ if run_clicked:
 if "review_result" in st.session_state and "parsed_doc" in st.session_state:
     result = st.session_state["review_result"]
     parsed = st.session_state["parsed_doc"]
+    elapsed_seconds = float(st.session_state.get("review_elapsed_seconds", 0.0))
+
+    st.markdown(
+        f"<div style='font-size:14px'><strong>Worked for {format_elapsed_mm_ss(elapsed_seconds)}</strong></div>",
+        unsafe_allow_html=True,
+    )
 
     st.subheader("Paper Brief")
     st.write(f"File: **{parsed.file_name}** ({parsed.file_type.upper()})")
@@ -591,3 +728,39 @@ if "review_result" in st.session_state and "parsed_doc" in st.session_state:
             st.info("No requirement matches were produced.")
     else:
         st.info("No journal requirements were provided.")
+
+    st.markdown("---")
+    st.subheader("Review Chat")
+    st.caption("Ask follow-up questions about the review, claims, citations, novelty, or required revisions.")
+
+    if "review_chat_messages" not in st.session_state:
+        st.session_state["review_chat_messages"] = []
+
+    for message in st.session_state["review_chat_messages"]:
+        role = message.get("role", "assistant")
+        align = "right" if role == "user" else "left"
+        safe_content = html.escape(str(message.get("content", ""))).replace("\n", "<br>")
+        st.markdown(
+            (
+                f"<div style='text-align:{align};background:transparent;"
+                "padding:2px 0;margin:2px 0;font-size:0.98rem;color:#000E2F'>"
+                f"{safe_content}</div>"
+            ),
+            unsafe_allow_html=True,
+        )
+
+    user_question = st.chat_input("Ask a follow-up question about this review...")
+    if user_question:
+        st.session_state["review_chat_messages"].append({"role": "user", "content": user_question})
+        with st.spinner("Generating response..."):
+            assistant_response = generate_review_chat_response(
+                question=user_question,
+                history=st.session_state["review_chat_messages"],
+                result=result,
+                parsed_doc=parsed,
+                config=config,
+            )
+        st.session_state["review_chat_messages"].append(
+            {"role": "assistant", "content": assistant_response}
+        )
+        st.rerun()
