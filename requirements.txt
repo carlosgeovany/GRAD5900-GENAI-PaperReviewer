@@ -4,7 +4,9 @@ langchain-openai>=0.1.0
 langchain-community>=0.2.0
 langchain-experimental>=0.0.65
 openai>=1.40.0
-ragas>=0.1.14
+# RAGAS pulls scikit-network, which currently has no prebuilt wheel for Python 3.14 on Windows.
+# The app already includes a heuristic fallback when RAGAS is unavailable.
+ragas>=0.1.14; python_version < "3.14"
 pymupdf>=1.24.0
 python-docx>=1.1.2
 beautifulsoup4>=4.12.3
